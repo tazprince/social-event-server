@@ -1,5 +1,6 @@
 import express from "express";
 import { MongoClient } from 'mongodb';
+import cors from 'cors'
 import "dotenv/config";
 
 const app = express();
@@ -16,8 +17,26 @@ export async function connectToMongoDB() {
     console.dir(err);
   }
 }
-connectToMongoDB()
 
+app.use(cors())
+app.use(express.json())
+
+
+const mongoClient = await connectToMongoDB()
+const db = mongoClient.db("survive");
+const eventsCollection = db.collection("events");
+
+//http://localhost:8000/
+app.post('/create-event', async(req, res) => {
+  const data = req.body
+
+  const result = await eventsCollection.insertOne(data)
+
+  res.send(result)
+})
+
+
+//initial code
 app.get("/", (req, res) => {
   res.send("Hello World from Tazbir..");
 });
