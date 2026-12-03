@@ -254,13 +254,34 @@ app.get("/my-events", async (req, res) => {
 
 
 //http://localhost:8000
-app.post('/create-event', async(req, res) => {
-  const data = req.body
+app.post("/create-event", async (req, res) => {
+  try {
+    const data = req.body;
 
-  const result = await eventsCollection.insertOne(data)
+    if (!data.createdBy) {
+      return res.status(400).send({
+        message: "Creator information is required!",
+      });
+    }
 
-  res.send(result)
-})
+    const result = await eventsCollection.insertOne({
+      ...data,
+      createdAt: new Date(),
+    });
+
+    res.status(201).send({
+      success: true,
+      message: "Event created successfully!",
+      insertedId: result.insertedId,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).send({
+      message: "Failed to create event!",
+    });
+  }
+});
 
 
 //initial code
