@@ -1,5 +1,5 @@
 import express from "express";
-import { MongoClient } from 'mongodb';
+import { MongoClient,ObjectId } from 'mongodb';
 import cors from 'cors'
 import "dotenv/config";
 
@@ -26,7 +26,139 @@ const mongoClient = await connectToMongoDB()
 const db = mongoClient.db("survive");
 const eventsCollection = db.collection("events");
 
-//http://localhost:8000/
+const participantsCollection = db.collection("eventParticipants");
+//duplicate join
+await participantsCollection.createIndex(
+  { eventId: 1, userEmail: 1 },
+  { unique: true }
+);
+
+////http://localhost:8000/upcoming-events
+app.get("/upcoming-events", async (req, res) => {
+  try {
+    const today = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Dhaka",
+    }).format(new Date());
+
+    const result = await eventsCollection
+      .find({
+        eventDate: { $gte: today },
+      })
+      .sort({ eventDate: 1 })
+      .toArray();
+
+    res.status(200).send({
+      success: true,
+      count: result.length,
+      events: result,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).send({
+      message: "Failed to fetch upcoming events!",
+    });
+  }
+});
+
+//single id of any event
+app.get("/event/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).send({
+        message: "Invalid event ID!",
+      });
+    }
+
+    const event = await eventsCollection.findOne({
+      _id: new ObjectId(id),
+    });
+
+    if (!event) {
+      return res.status(404).send({
+        message: "Event not found!",
+      });
+    }
+
+    res.status(200).send({
+      success: true,
+      event,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).send({
+      message: "Failed to fetch event details!",
+    });
+  }
+});
+
+//join
+app.post("/join-event", async (req, res) => {
+  try {
+    const { eventId, userEmail, userName } = req.body;
+
+    if (!eventId || !userEmail || !userName) {
+      return res.status(400).send({
+        message: "All fields are required!",
+      });
+    }
+
+    if (!ObjectId.isValid(eventId)) {
+      return res.status(400).send({
+        message: "Invalid event ID!",
+      });
+    }
+
+    // Check if event exists
+    const event = await eventsCollection.findOne({
+      _id: new ObjectId(eventId),
+    });
+
+    if (!event) {
+      return res.status(404).send({
+        message: "Event not found!",
+      });
+    }
+
+    // Check if user already joined
+    const alreadyJoined = await participantsCollection.findOne({
+      eventId: new ObjectId(eventId),
+      userEmail: userEmail,
+    });
+
+    if (alreadyJoined) {
+      return res.status(409).send({
+        message: "You have already joined this event!",
+      });
+    }
+
+    // Save participant information
+    const result = await participantsCollection.insertOne({
+      eventId: new ObjectId(eventId),
+      eventTitle: event.title,
+      userEmail,
+      userName,
+      joinedAt: new Date(),
+    });
+
+    res.status(201).send({
+      success: true,
+      message: "Successfully joined the event!",
+      insertedId: result.insertedId,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).send({
+      message: "Failed to join event!",
+    });
+  }
+});
+
+//http://localhost:8000
 app.post('/create-event', async(req, res) => {
   const data = req.body
 
