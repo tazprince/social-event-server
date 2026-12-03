@@ -158,6 +158,101 @@ app.post("/join-event", async (req, res) => {
   }
 });
 
+//email
+app.get("/joined-events", async (req, res) => {
+  try {
+    const { email } = req.query;
+
+    if (!email) {
+      return res.status(400).send({
+        message: "User email is required!",
+      });
+    }
+
+    const joinedEvents = await participantsCollection.aggregate([
+      {
+        $match: {
+          userEmail: email,
+        },
+      },
+      {
+        $lookup: {
+          from: "events",
+          localField: "eventId",
+          foreignField: "_id",
+          as: "event",
+        },
+      },
+      {
+        $unwind: "$event",
+      },
+      {
+        $sort: {
+          "event.eventDate": 1,
+        },
+      },
+      {
+        $project: {
+          _id: "$event._id",
+          title: "$event.title",
+          image: "$event.image",
+          location: "$event.location",
+          eventType: "$event.eventType",
+          eventDate: "$event.eventDate",
+          description: "$event.description",
+          joinedAt: 1,
+        },
+      },
+    ]).toArray();
+
+    res.status(200).send({
+      success: true,
+      count: joinedEvents.length,
+      joinedEvents,
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).send({
+      message: "Failed to fetch joined events!",
+    });
+  }
+});
+
+//my-events
+app.get("/my-events", async (req, res) => {
+  try {
+    const { email } = req.query;
+
+    if (!email) {
+      return res.status(400).send({
+        message: "User email is required!",
+      });
+    }
+
+    const myEvents = await eventsCollection
+      .find({
+        createdBy: email,
+      })
+      .sort({ eventDate: 1 })
+      .toArray();
+
+    res.status(200).send({
+      success: true,
+      count: myEvents.length,
+      events: myEvents,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).send({
+      message: "Failed to fetch your events!",
+    });
+  }
+});
+
+
 //http://localhost:8000
 app.post('/create-event', async(req, res) => {
   const data = req.body
