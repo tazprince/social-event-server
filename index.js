@@ -252,6 +252,72 @@ app.get("/my-events", async (req, res) => {
   }
 });
 
+// update event
+app.patch("/events/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
+    const updatedEvent = req.body;
+
+    const result = await eventsCollection.updateOne(
+      { _id: new ObjectId(id) },
+      {
+        $set: updatedEvent,
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        message: "Event not found",
+      });
+    }
+
+    res.status(200).json({
+      message: "Event updated successfully",
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      message: "Failed to update event",
+    });
+  }
+});
+//delete
+app.delete("/events/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).send({
+        message: "Invalid event ID",
+      });
+    }
+
+    const query = { _id: new ObjectId(id) };
+
+    const result = await eventsCollection.deleteOne(query);
+
+    if (result.deletedCount === 0) {
+      return res.status(404).send({
+        message: "Event not found",
+      });
+    }
+
+    res.send({
+      success: true,
+      message: "Event deleted successfully",
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).send({
+      message: "Failed to delete event",
+    });
+  }
+});
+
 
 //http://localhost:8000
 app.post("/create-event", async (req, res) => {
