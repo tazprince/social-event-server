@@ -2,6 +2,7 @@ import express from "express";
 import { MongoClient,ObjectId } from 'mongodb';
 import cors from 'cors'
 import "dotenv/config";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const app = express();
 
@@ -32,6 +33,33 @@ await participantsCollection.createIndex(
   { eventId: 1, userEmail: 1 },
   { unique: true }
 );
+//jwt
+const verifyToken = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader) {
+    return res.status(401).send({ msg: "Unauthorized!" });
+  }
+
+  const token = authHeader.split(" ")[1];
+
+  if (!token) {
+    return res.status(401).send({ msg: "Unauthorized!" });
+  }
+
+  const JWKS = createRemoteJWKSet(
+    new URL(`${process.env.CLIENT_URL}/api/auth/jwks`),
+  );
+
+  try {
+    const { payload } = await jwtVerify(token, JWKS);
+
+    next();
+  } catch (error) {
+    return res.status(500).send({ msg: "Server Error!" });
+  }
+};
+
 
 ////http://localhost:8000/upcoming-events
 app.get("/upcoming-events", async (req, res) => {
@@ -94,7 +122,7 @@ app.get("/recent-upcoming-events", async (req, res) => {
 
 
 //single id of any event
-app.get("/event/:id", async (req, res) => {
+app.get("/event/:id",verifyToken, async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -128,7 +156,8 @@ app.get("/event/:id", async (req, res) => {
 });
 
 //join
-app.post("/join-event", async (req, res) => {
+
+app.post("/join-event",verifyToken, async (req, res) => {
   try {
     const { eventId, userEmail, userName } = req.body;
 
@@ -152,6 +181,15 @@ app.post("/join-event", async (req, res) => {
     if (!event) {
       return res.status(404).send({
         message: "Event not found!",
+      });
+    }
+
+    // Check if the creator is trying to join their own event
+    if (
+      event.createdBy?.toLowerCase() === userEmail.toLowerCase()
+    ) {
+      return res.status(403).send({
+        message: "You cannot join your own event!",
       });
     }
 
@@ -181,8 +219,16 @@ app.post("/join-event", async (req, res) => {
       message: "Successfully joined the event!",
       insertedId: result.insertedId,
     });
+
   } catch (error) {
     console.error(error);
+
+    // Handle duplicate join
+    if (error.code === 11000) {
+      return res.status(409).send({
+        message: "You have already joined this event!",
+      });
+    }
 
     res.status(500).send({
       message: "Failed to join event!",
@@ -190,8 +236,9 @@ app.post("/join-event", async (req, res) => {
   }
 });
 
+
 //email
-app.get("/joined-events", async (req, res) => {
+app.get("/joined-events",verifyToken, async (req, res) => {
   try {
     const { email } = req.query;
 
@@ -253,7 +300,7 @@ app.get("/joined-events", async (req, res) => {
 });
 
 //my-events
-app.get("/my-events", async (req, res) => {
+app.get("/my-events",verifyToken, async (req, res) => {
   try {
     const { email } = req.query;
 
@@ -352,7 +399,7 @@ app.delete("/events/:id", async (req, res) => {
 
 
 //http://localhost:8000
-app.post("/create-event", async (req, res) => {
+app.post("/create-event",verifyToken, async (req, res) => {
   try {
     const data = req.body;
 
