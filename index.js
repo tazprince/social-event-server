@@ -61,6 +61,38 @@ app.get("/upcoming-events", async (req, res) => {
   }
 });
 
+
+// Recent 6 Upcoming Events (Home Page)
+app.get("/recent-upcoming-events", async (req, res) => {
+  try {
+    const today = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Dhaka",
+    }).format(new Date());
+
+    const result = await eventsCollection
+      .find({
+        eventDate: { $gte: today },
+      })
+      .sort({ eventDate: 1 })
+      .limit(6)
+      .toArray();
+
+    res.status(200).send({
+      success: true,
+      count: result.length,
+      events: result,
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).send({
+      message: "Failed to fetch recent upcoming events!",
+    });
+  }
+});
+
+
 //single id of any event
 app.get("/event/:id", async (req, res) => {
   try {
