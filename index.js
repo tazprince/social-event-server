@@ -6,7 +6,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const app = express();
 
-const port = 8000;
+const port = process.env.PORT || 8000;
 
 const client = new MongoClient(process.env.MONGODB_URI);
 export async function connectToMongoDB() {
@@ -53,7 +53,7 @@ const verifyToken = async (req, res, next) => {
 
   try {
     const { payload } = await jwtVerify(token, JWKS);
-
+    req.user = payload;
     next();
   } catch (error) {
     return res.status(500).send({ msg: "Server Error!" });
@@ -434,6 +434,12 @@ app.get("/", (req, res) => {
   res.send("Hello World from Tazbir..");
 });
 
-app.listen(port, () => {
-  console.log(`Example app listening on port ${port}`);
-});
+
+if (process.env.NODE_ENV !== "production") {
+  app.listen(port, () => {
+    console.log(`Example app listening on port ${port}`);
+  });
+}
+
+// Vercel-কে সার্ভার রিকোয়েস্ট হ্যান্ডেল করার জন্য app এক্সপোর্ট করা আবশ্যক
+export default app;
